@@ -12,8 +12,20 @@ async function readState(store) {
   return state && typeof state.count === 'number' ? state : defaultState();
 }
 
+// Netlify normally auto-injects the site/token context for Blobs, but that
+// doesn't reach every deploy — fall back to explicit config via env vars
+// (BLOBS_SITE_ID / BLOBS_TOKEN) when the automatic path isn't available.
+function getConfiguredStore() {
+  const siteID = process.env.BLOBS_SITE_ID;
+  const token = process.env.BLOBS_TOKEN;
+  if (siteID && token) {
+    return getStore({ name: STORE_NAME, siteID, token });
+  }
+  return getStore(STORE_NAME);
+}
+
 exports.handler = async (event) => {
-  const store = getStore(STORE_NAME);
+  const store = getConfiguredStore();
 
   if (event.httpMethod === 'GET') {
     const state = await readState(store);
