@@ -19,11 +19,23 @@ exports.handler = async (event) => {
     return { statusCode: 400, body: 'Missing content' };
   }
 
-  const res = await fetch(webhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content })
-  });
+  let res;
+  try {
+    res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content })
+    });
+  } catch (err) {
+    console.error('Failed to reach Discord webhook:', err);
+    return { statusCode: 502, body: JSON.stringify({ error: 'Failed to reach Discord', message: String(err && err.message || err) }) };
+  }
 
-  return { statusCode: res.ok ? 204 : 502, body: '' };
+  if (!res.ok) {
+    const discordBody = await res.text().catch(() => '');
+    console.error('Discord webhook rejected the message:', res.status, discordBody);
+    return { statusCode: 502, body: JSON.stringify({ error: 'Discord rejected the message', discordStatus: res.status, discordBody }) };
+  }
+
+  return { statusCode: 204, body: '' };
 };
