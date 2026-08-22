@@ -610,10 +610,12 @@
     // fall past the bottom of the photo, no matter how high the count gets.
     const MAX_DROP = 30;
 
-    // For each spark index, which eye it falls from and its x offset jitter
+    // For each spark index, which eye it falls from and its x offset jitter.
+    // 9 jitter steps across a wider range gives a lot more horizontal
+    // surface area to spread across before positions repeat.
     function sparkConfig(i) {
       const eye = EYES[i % 2];
-      const jitter = (i % 5) * 2 - 4; // wider horizontal spread: -4,-2,0,2,4
+      const jitter = (i % 9) * 3 - 12; // -12,-9,-6,-3,0,3,6,9,12
       return { x: eye.x + jitter, y: eye.y };
     }
 
@@ -627,7 +629,7 @@
         spark.className = 'spark-static';
         // Offset each successive spark slightly lower so they stack, capped
         // so they pool near the chin instead of falling off the image.
-        const dropOffset = Math.min(Math.floor(i / 2) * 12, MAX_DROP);
+        const dropOffset = Math.min(Math.floor(i / 2) * 8, MAX_DROP);
         spark.style.left = cfg.x + '%';
         spark.style.top  = (cfg.y + dropOffset) + '%';
         imgWrap.appendChild(spark);
