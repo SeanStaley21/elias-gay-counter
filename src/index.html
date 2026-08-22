@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Elias Gay Counter</title>
+  <script>
+    (function () {
+      const stored = localStorage.getItem('elias_theme');
+      const theme = stored || 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      color-scheme: light;
+      --bg: #eef5fb;
+      --card-bg: #fff;
+      --card-shadow: 0 4px 32px rgba(20,60,100,0.08);
+      --text: #16202b;
+      --muted: #6b7c8c;
+      --muted-light: #93a4b3;
+      --accent: #2f80ed;
+      --accent-hover: #1f6fd6;
+      --dec-bg: #cfd9e3;
+      --dec-bg-hover: #bcc9d6;
+      --dec-text: #33424f;
+      --input-border: #dce8f3;
+      --input-focus: #6fb1f7;
+      --overlay-bg: rgba(10, 25, 40, 0.45);
+      --modal-shadow: 0 12px 40px rgba(10,30,50,0.25);
+      --close-color: #a9b8c4;
+      --close-hover-bg: #eef3f8;
+      --close-hover-color: #6b7c8c;
+      --modal-title: #1c2b38;
+      --skip-bg: #eef3f8;
+      --skip-bg-hover: #dfe8f0;
+      --skip-text: #6b7c8c;
+      --milestone-gradient: linear-gradient(160deg, #fff, #eaf4ff);
+      --toggle-bg: #eef3f8;
+      --toggle-hover: #dfe8f0;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f171f;
+      --card-bg: #182430;
+      --card-shadow: 0 4px 32px rgba(0,0,0,0.4);
+      --text: #eaf2fa;
+      --muted: #93a8ba;
+      --muted-light: #6f8496;
+      --dec-bg: #26374a;
+      --dec-bg-hover: #304458;
+      --dec-text: #d6e2ec;
+      --input-border: #26374a;
+      --overlay-bg: rgba(0, 0, 0, 0.6);
+      --modal-shadow: 0 12px 40px rgba(0,0,0,0.6);
+      --close-color: #6f8496;
+      --close-hover-bg: #26374a;
+      --close-hover-color: #cfe0ec;
+      --modal-title: #eaf2fa;
+      --skip-bg: #26374a;
+      --skip-bg-hover: #304458;
+      --skip-text: #cfe0ec;
+      --milestone-gradient: linear-gradient(160deg, #182430, #1c2f40);
+      --toggle-bg: #26374a;
+      --toggle-hover: #304458;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(20px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      transition: background 0.2s ease;
+    }
+
+    .card {
+      position: relative;
+      background: var(--card-bg);
+      border-radius: 24px;
+      box-shadow: var(--card-shadow);
+      padding: clamp(28px, 7vw, 48px) clamp(20px, 6vw, 56px);
+      text-align: center;
+      width: min(360px, 100%);
+      max-width: 100%;
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .theme-toggle {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 40px;
+      height: 40px;
+      border: none;
+      border-radius: 50%;
+      background: var(--toggle-bg);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .theme-toggle:hover { background: var(--toggle-hover); }
+
+    h1 {
+      font-size: clamp(1.4rem, 6vw, 2rem);
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+
+    /* ── Image frame (border + shadow only, doesn't affect spark math) ── */
+    .img-frame {
+      display: inline-block;
+      margin-bottom: 24px;
+      border-radius: 20px;
+      padding: 6px;
+      background: linear-gradient(135deg, #cfe4ff, #dff0ff);
+      box-shadow: 0 8px 24px rgba(20,60,100,0.16);
+    }
+
+    /* ── Image + spark overlay (sparks are positioned as % of this box) ── */
+    .img-wrap {
+      position: relative;
+      display: block;
+    }
+
+    .img-wrap img {
+      width: min(260px, 60vw);
+      height: auto;
+      border-radius: 16px;
+      display: block;
+    }
+
+    /* Sparkle shape via CSS clip-path */
+    .spark {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      background: radial-gradient(circle, #a9d3ff 0%, #4a90e2 65%, transparent 100%);
+      clip-path: polygon(50% 0%, 61% 35%, 100% 50%, 61% 65%, 50% 100%, 39% 65%, 0% 50%, 39% 35%);
+      box-shadow: 0 0 8px rgba(74, 144, 226, 0.7);
+      animation: fall 1.2s ease-in forwards;
+      pointer-events: none;
+    }
+
+    @keyframes fall {
+      0%   { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+      80%  { opacity: 1; }
+      100% { transform: translateY(80px) scale(0.7) rotate(25deg); opacity: 0.6; }
+    }
+
+    /* Static sparks (already landed, shown at cheek level) */
+    .spark-static {
+      position: absolute;
+      width: 13px;
+      height: 13px;
+      background: radial-gradient(circle, #a9d3ff 0%, #4a90e2 65%, transparent 100%);
+      clip-path: polygon(50% 0%, 61% 35%, 100% 50%, 61% 65%, 50% 100%, 39% 65%, 0% 50%, 39% 35%);
+      box-shadow: 0 0 6px rgba(74, 144, 226, 0.5);
+      pointer-events: none;
+    }
+
+    /* ── Counter ── */
+    .count {
+      font-size: clamp(4.5rem, 18vw, 7rem);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1;
+      margin-bottom: 32px;
+      transition: transform 0.1s ease;
+    }
+
+    .count.bump { transform: scale(1.12); }
+
+    .buttons {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      align-items: center;
+    }
+
+    button {
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      font-weight: 700;
+      transition: transform 0.1s ease, background 0.15s ease;
+      user-select: none;
+    }
+
+    button:active { transform: scale(0.93); }
+
+    .btn-inc {
+      width: 80px;
+      height: 80px;
+      font-size: 2.2rem;
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-inc:hover { background: var(--accent-hover); }
+    .btn-inc:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-inc:disabled:hover { background: var(--accent); }
+
+    .btn-dec {
+      width: 52px;
+      height: 52px;
+      font-size: 1.6rem;
+      background: var(--dec-bg);
+      color: var(--dec-text);
+    }
+
+    .btn-dec:hover { background: var(--dec-bg-hover); }
+    .btn-dec:disabled { opacity: 0.3; cursor: not-allowed; }
+    .btn-dec:disabled:hover { background: var(--dec-bg); }
+
+    .saved-note {
+      margin-top: 24px;
+      font-size: 0.78rem;
+      color: var(--muted-light);
+      height: 16px;
+      transition: opacity 0.4s ease;
+    }
+
+    .last-reason {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      color: var(--muted-light);
+      font-style: italic;
+      min-height: 18px;
+      line-height: 1.3;
+    }
+
+    /* ── Modals (reason prompt + milestone celebration) ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 100;
+      overflow-y: auto;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: clamp(22px, 6vw, 32px) clamp(18px, 5vw, 28px);
+      max-width: 340px;
+      width: 100%;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      margin: auto;
+      text-align: center;
+      box-shadow: var(--modal-shadow);
+      transform: scale(0.92);
+      transition: transform 0.2s ease, background 0.2s ease;
+      position: relative;
+    }
+
+    .modal-overlay.open .modal-card { transform: scale(1); }
+
+    .modal-close-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 32px;
+      height: 32px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--close-color);
+      font-size: 1.4rem;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close-btn:hover { background: var(--close-hover-bg); color: var(--close-hover-color); }
+
+    .modal-emoji { font-size: 2.4rem; margin-bottom: 8px; }
+
+    .modal-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--modal-title);
+      margin-bottom: 4px;
+      line-height: 1.3;
+    }
+
+    .modal-sub {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+      line-height: 1.45;
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid var(--input-border);
+      border-radius: 12px;
+      font-size: 16px;
+      margin: 16px 0 20px;
+      outline: none;
+      font-family: inherit;
+      text-overflow: ellipsis;
+      background: var(--card-bg);
+      color: var(--text);
+    }
+
+    .modal-input:focus { border-color: var(--input-focus); }
+
+    .modal-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+
+    .modal-btn {
+      flex: 1 1 120px;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s ease;
+    }
+
+    .modal-btn-skip { background: var(--skip-bg); color: var(--skip-text); }
+    .modal-btn-skip:hover { background: var(--skip-bg-hover); }
+
+    .modal-btn-submit { background: var(--accent); color: #fff; }
+    .modal-btn-submit:hover { background: var(--accent-hover); }
+
+    .milestone-card { background: var(--milestone-gradient); }
+
+    .milestone-count {
+      font-size: 3rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <button type="button" class="theme-toggle" id="themeToggle" title="Toggle theme" aria-label="Toggle light/dark theme"></button>
+    <h1>🏳️‍🌈 Elias Gay Counter</h1>
+
+    <div class="img-frame">
+      <div class="img-wrap" id="imgWrap">
+        <img src="img/elias.jpg" alt="Elias" width="576" height="806" />
+        <!-- sparks injected here by JS -->
+      </div>
+    </div>
+
+    <div class="count" id="count">0</div>
+    <div class="buttons">
+      <button class="btn-dec" id="dec" title="Undo">−</button>
+      <button class="btn-inc" id="inc" title="Log one">+</button>
+    </div>
+    <div class="last-reason" id="lastReason"></div>
+    <div class="saved-note" id="note"></div>
+  </div>
+
+  <!-- Reason prompt -->
+  <div class="modal-overlay" id="reasonOverlay">
+    <div class="modal-card">
+      <button type="button" class="modal-close-btn" id="reasonClose" aria-label="Close">&times;</button>
+      <div class="modal-emoji">🏳️‍🌈</div>
+      <h2 class="modal-title" id="reasonTitle">What made it gay today?</h2>
+      <p class="modal-sub" id="reasonSub">Totally optional. We won't judge. Much.</p>
+      <form id="reasonForm">
+        <input type="text" id="reasonInput" class="modal-input" placeholder="e.g. did a whole bit" maxlength="140" autocomplete="off" />
+        <div class="modal-buttons">
+          <button type="button" class="modal-btn modal-btn-skip" id="reasonSkip">Skip</button>
+          <button type="submit" class="modal-btn modal-btn-submit">Log it</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Milestone celebration -->
+  <div class="modal-overlay" id="milestoneOverlay">
+    <div class="modal-card milestone-card">
+      <div class="modal-emoji">🏆</div>
+      <div class="milestone-count" id="milestoneCount"></div>
+      <h2 class="modal-title" id="milestoneTitle"></h2>
+      <p class="modal-sub" id="milestoneSub"></p>
+      <button type="button" class="modal-btn modal-btn-submit" id="milestoneClose" style="width:100%">Okay</button>
+    </div>
+  </div>
+
+  <script>
+    const themeToggleBtn = document.getElementById('themeToggle');
+
+    function currentTheme() {
+      return document.documentElement.getAttribute('data-theme') || 'light';
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('elias_theme', theme);
+      themeToggleBtn.textContent = theme === 'dark' ? '☀️' : '🌙';
+    }
+
+    themeToggleBtn.textContent = currentTheme() === 'dark' ? '☀️' : '🌙';
+    themeToggleBtn.addEventListener('click', () => {
+      applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    });
+
+    const STORAGE_KEY     = 'elias_gay_count';
+    const REASONS_KEY     = 'elias_gay_reasons';
+    const FIRST_PROMPT_KEY = 'elias_gay_prompt_seen';
+    const NOTIFY_ENDPOINT = '/.netlify/functions/notify';
+
+    // Very first prompt anyone ever sees. After that, rotates through REASON_PROMPTS.
+    const FIRST_PROMPT = 'What made it gay today?';
+
+    const REASON_PROMPTS = [
+      'What was it this time?',
+      'Gay again? Explain.',
+      'What tipped it over the edge?',
+      'What tragedy — er, triumph — was this?',
+      "Here we go again — what happened?",
+      "Round two (or twelve). What's the story?",
+      'Spill it. What happened?',
+      'What set this one off?',
+      'Okay, what now?',
+      "What's the verdict this time?",
+      'Another one? What happened?',
+      'Deep breath. What happened?',
+      "We're doing this again? Why?",
+    ];
+
+    const REASON_SUBS = [
+      "Totally optional. We won't judge. Much.",
+      'No pressure. Okay, some pressure.',
+      "You can skip this, but we're curious.",
+      'Purely for scientific purposes.',
+      'This stays between us. Mostly.',
+      'Optional, but it makes the data more fun.',
+      'Spill it or don’t. Your call.',
+      "We promise not to laugh. (We might laugh.)",
+      'Strictly confidential. Probably.',
+      'This is basically free therapy.',
+      'Answering this does not obligate you to anything. Yet.',
+      'No judgment here. Okay, minor judgment.',
+      'This is going in a spreadsheet somewhere.',
+      'For posterity. Or blackmail. Unclear.',
+      'Future you will want the receipts.',
+      'One sentence. Make it count.',
+      'The archive thanks you in advance.',
+      "Consider this today's diary entry.",
+      "We're building a case file. A fun one.",
+      'Nobody reads these. Except everyone.',
+      'This is for the group chat, ultimately.',
+      'Historians will want to know.',
+      "Add context or don't. We'll speculate either way.",
+      'Every legend needs footnotes.',
+      'This is how myths get started.',
+      'Somewhere, a Discord channel is waiting.',
+      'Details make the milestone hit different.',
+      "You can lie. We'll probably believe you.",
+      'This is the receipts section.',
+      'Future generations are counting on you.',
+      'Make it quotable.',
+    ];
+
+    const REASON_PLACEHOLDERS = [
+      'e.g. did a whole bit',
+      'e.g. unprompted fashion opinion',
+      'e.g. main character energy',
+      'e.g. the hair flip',
+      'e.g. quoted a diva, unprompted',
+      'e.g. read the room and chose chaos',
+      'e.g. iced coffee in December',
+      'e.g. dramatic exit, no context',
+      'e.g. talked about musicals again',
+      'e.g. the vibes were immaculate',
+      'e.g. reacted to literally nothing',
+      'e.g. just being Elias',
+      'e.g. no reason, just vibes',
+    ];
+
+    // Funny milestone titles. { n: count, title, sub }
+    const MILESTONES = [
+      { n: 1,    title: 'The first one.',                   sub: "Officially on the board. There's cake. It's fabulous." },
+      { n: 5,    title: 'Moment #5.',                        sub: 'At this point it might just be a personality trait.' },
+      { n: 10,   title: 'Double digits!',                    sub: "You're basically certified at this point." },
+      { n: 20,   title: 'Moment #20.',                       sub: 'A pattern has emerged, and frankly, it\'s a good one.' },
+      { n: 30,   title: 'Moment #30.',                       sub: "The vibes are no longer a phase. They're a lifestyle." },
+      { n: 50,   title: 'Half a hundred.',                   sub: 'Time to get a flag with your name on it. Seriously.' },
+      { n: 75,   title: 'Moment #75.',                       sub: "You could headline a parade at this rate." },
+      { n: 100,  title: 'TRIPLE DIGITS.',                    sub: "This is basically a personal brand now. You're the mascot." },
+      { n: 150,  title: 'Moment #150.',                      sub: 'Confetti budget is getting out of hand.' },
+      { n: 200,  title: 'Moment #200.',                      sub: "You've out-sparkled every disco ball in the tri-state area." },
+      { n: 250,  title: 'Moment #250.',                      sub: 'Your glitter supplier deserves a raise and a corner office.' },
+      { n: 300,  title: 'Moment #300.',                      sub: 'This is basically a Spartan-level achievement, except fabulous.' },
+      { n: 400,  title: 'Moment #400.',                      sub: 'Somewhere, a DJ is queuing up your entrance music.' },
+      { n: 500,  title: 'Moment #500.',                      sub: 'Halfway to a thousand. Still serving. Always serving.' },
+      { n: 600,  title: 'Moment #600.',                      sub: 'You are, at this point, a fully functioning disco ball.' },
+      { n: 700,  title: 'Moment #700.',                      sub: "This isn't an event anymore. It's just Tuesday." },
+      { n: 750,  title: 'Moment #750.',                      sub: 'Three-quarters of the way to legendary. Iconic behavior.' },
+      { n: 800,  title: 'Moment #800.',                      sub: 'Scientists would like to study you. In a fabulous way.' },
+      { n: 900,  title: 'Moment #900.',                      sub: 'So close to the big one. Do NOT stop now.' },
+      { n: 950,  title: 'Moment #950.',                      sub: 'The finish line is basically visible from here.' },
+      { n: 999,  title: 'Moment #999.',                      sub: 'ONE. MORE. We can all feel it coming.' },
+      { n: 1000, title: 'ONE THOUSAND MOMENTS.',             sub: 'You have achieved full main-character enlightenment. Someone get this man a trophy. And a flag. And maybe a parade.' },
+    ];
+
+    const countEl   = document.getElementById('count');
+    const incBtn    = document.getElementById('inc');
+    const decBtn    = document.getElementById('dec');
+    const noteEl    = document.getElementById('note');
+    const imgWrap   = document.getElementById('imgWrap');
+    const lastReasonEl = document.getElementById('lastReason');
+
+    const reasonOverlay = document.getElementById('reasonOverlay');
+    const reasonForm    = document.getElementById('reasonForm');
+    const reasonTitle   = document.getElementById('reasonTitle');
+    const reasonSub     = document.getElementById('reasonSub');
+    const reasonInput   = document.getElementById('reasonInput');
+    const reasonSkip    = document.getElementById('reasonSkip');
+    const reasonClose   = document.getElementById('reasonClose');
+
+    const milestoneOverlay = document.getElementById('milestoneOverlay');
+    const milestoneCount   = document.getElementById('milestoneCount');
+    const milestoneTitle   = document.getElementById('milestoneTitle');
+    const milestoneSub     = document.getElementById('milestoneSub');
+    const milestoneClose   = document.getElementById('milestoneClose');
+
+    let count = 0;
+    let reasons = []; // [{ n, reason, date }]
+    let noteTimer = null;
+
+    // Eye positions as % of the image box (left eye, right eye)
+    const EYES = [
+      { x: 34, y: 41 },  // left eye
+      { x: 58, y: 39 },  // right eye
+    ];
+
+    // For each spark index, which eye it falls from and its x offset jitter
+    function sparkConfig(i) {
+      const eye = EYES[i % 2];
+      const jitter = (i % 3) * 3 - 3; // small horizontal spread
+      return { x: eye.x + jitter, y: eye.y };
+    }
+
+    // Rebuild static sparks to match current count
+    function renderSparks() {
+      imgWrap.querySelectorAll('.spark, .spark-static').forEach(el => el.remove());
+
+      for (let i = 0; i < count; i++) {
+        const cfg = sparkConfig(i);
+        const spark = document.createElement('div');
+        spark.className = 'spark-static';
+        const dropOffset = Math.floor(i / 2) * 12;
+        spark.style.left = cfg.x + '%';
+        spark.style.top  = (cfg.y + dropOffset) + '%';
+        imgWrap.appendChild(spark);
+      }
+    }
+
+    // Animate a new spark falling from the eye position
+    function animateSpark(i) {
+      const cfg = sparkConfig(i);
+      const spark = document.createElement('div');
+      spark.className = 'spark';
+      spark.style.left = cfg.x + '%';
+      spark.style.top  = cfg.y + '%';
+      imgWrap.appendChild(spark);
+      spark.addEventListener('animationend', () => spark.remove());
+    }
+
+    // Find the milestone (if any) that matches this exact count
+    function findMilestone(n) {
+      return MILESTONES.find(m => m.n === n) || null;
+    }
+
+    // Load saved count + reason history
+    function load() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved !== null) count = parseInt(saved, 10) || 0;
+
+      const savedReasons = localStorage.getItem(REASONS_KEY);
+      if (savedReasons) {
+        try { reasons = JSON.parse(savedReasons) || []; } catch { reasons = []; }
+      }
+      render();
+    }
+
+    // Save count to localStorage
+    function save() {
+      localStorage.setItem(STORAGE_KEY, count);
+      showNote('Saved ✓');
+    }
+
+    // Save reason history to localStorage
+    function saveReasons() {
+      localStorage.setItem(REASONS_KEY, JSON.stringify(reasons));
+    }
+
+    // Update the full UI
+    function render() {
+      countEl.textContent = count;
+      decBtn.disabled = count <= 0;
+      renderSparks();
+
+      const last = reasons.filter(r => r.n === count && r.reason).slice(-1)[0];
+      lastReasonEl.textContent = last ? `"${last.reason}"` : '';
+    }
+
+    function randomOf(list) {
+      return list[Math.floor(Math.random() * list.length)];
+    }
+
+    // Pick the prompt title: always FIRST_PROMPT the very first time the
+    // modal is ever shown, a random rotating line every time after that.
+    function nextReasonPrompt() {
+      if (!localStorage.getItem(FIRST_PROMPT_KEY)) {
+        localStorage.setItem(FIRST_PROMPT_KEY, 'true');
+        return FIRST_PROMPT;
+      }
+      return randomOf(REASON_PROMPTS);
+    }
+
+    // Ask what happened this time.
+    // Resolves with the reason text ('' if skipped), or null if cancelled
+    // entirely (e.g. an accidental + click) — a cancel should not count.
+    function askReason() {
+      return new Promise(resolve => {
+        reasonInput.value = '';
+        reasonTitle.textContent = nextReasonPrompt();
+        reasonSub.textContent = randomOf(REASON_SUBS);
+        reasonInput.placeholder = randomOf(REASON_PLACEHOLDERS);
+        reasonOverlay.classList.add('open');
+        setTimeout(() => reasonInput.focus(), 50);
+
+        function finish(value) {
+          reasonForm.removeEventListener('submit', onSubmit);
+          reasonSkip.removeEventListener('click', onSkip);
+          reasonClose.removeEventListener('click', onCancel);
+          reasonOverlay.removeEventListener('click', onOverlayClick);
+          document.removeEventListener('keydown', onKeydown);
+          reasonOverlay.classList.remove('open');
+          resolve(value);
+        }
+        function onSubmit(e) { e.preventDefault(); finish(reasonInput.value.trim()); }
+        function onSkip() { finish(''); }
+        function onCancel() { finish(null); }
+        function onOverlayClick(e) { if (e.target === reasonOverlay) finish(null); }
+        function onKeydown(e) { if (e.key === 'Escape') finish(null); }
+
+        reasonForm.addEventListener('submit', onSubmit);
+        reasonSkip.addEventListener('click', onSkip);
+        reasonClose.addEventListener('click', onCancel);
+        reasonOverlay.addEventListener('click', onOverlayClick);
+        document.addEventListener('keydown', onKeydown);
+      });
+    }
+
+    // Show the milestone celebration modal. Resolves when dismissed.
+    function showMilestone(milestone) {
+      return new Promise(resolve => {
+        milestoneCount.textContent = milestone.n;
+        milestoneTitle.textContent = milestone.title;
+        milestoneSub.textContent = milestone.sub;
+        milestoneOverlay.classList.add('open');
+
+        function onClose() {
+          milestoneClose.removeEventListener('click', onClose);
+          milestoneOverlay.classList.remove('open');
+          resolve();
+        }
+        milestoneClose.addEventListener('click', onClose);
+      });
+    }
+
+    // Post to Discord via the Netlify Function (keeps the webhook URL server-side)
+    function notifyDiscord(newCount, reason, milestone) {
+      const flags = '🏳️‍🌈'.repeat(Math.min(newCount, 10));
+      let content = `Elias has racked up **${newCount}** gay moment${newCount === 1 ? '' : 's'} ${flags}`;
+      if (reason) content += `\n> "${reason}"`;
+      if (milestone) content += `\n🏆 **Milestone — ${milestone.title}** ${milestone.sub}`;
+      fetch(NOTIFY_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content })
+      }).catch(() => {}); // fail silently if offline
+    }
+
+    // Flash "Saved" confirmation
+    function showNote(msg) {
+      noteEl.textContent = msg;
+      noteEl.style.opacity = '1';
+      clearTimeout(noteTimer);
+      noteTimer = setTimeout(() => { noteEl.style.opacity = '0'; }, 1500);
+    }
+
+    // Bump animation on counter
+    function bump() {
+      countEl.classList.remove('bump');
+      void countEl.offsetWidth;
+      countEl.classList.add('bump');
+      setTimeout(() => countEl.classList.remove('bump'), 150);
+    }
+
+    incBtn.addEventListener('click', async () => {
+      incBtn.disabled = true;
+      const reason = await askReason();
+
+      if (reason === null) {
+        incBtn.disabled = false;
+        return;
+      }
+
+      count++;
+      reasons.push({ n: count, reason, date: new Date().toISOString() });
+      saveReasons();
+
+      animateSpark(count - 1);
+      bump();
+      render();
+      save();
+
+      const milestone = findMilestone(count);
+      notifyDiscord(count, reason, milestone);
+      incBtn.disabled = false;
+
+      if (milestone) await showMilestone(milestone);
+    });
+
+    decBtn.addEventListener('click', () => {
+      if (count > 0) {
+        count--;
+        reasons = reasons.filter(r => r.n <= count);
+        saveReasons();
+        render();
+        save();
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

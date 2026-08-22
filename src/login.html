@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Log in — Elias Gay Counter</title>
+  <script>
+    (function () {
+      const stored = localStorage.getItem('elias_theme');
+      const theme = stored || 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      color-scheme: light;
+      --bg: #eef5fb;
+      --card-bg: #fff;
+      --card-shadow: 0 4px 32px rgba(20,60,100,0.08);
+      --text: #16202b;
+      --muted: #6b7c8c;
+      --accent: #2f80ed;
+      --accent-hover: #1f6fd6;
+      --input-border: #dce8f3;
+      --input-focus: #6fb1f7;
+      --toggle-bg: #eef3f8;
+      --toggle-hover: #dfe8f0;
+      --error: #d0384f;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f171f;
+      --card-bg: #182430;
+      --card-shadow: 0 4px 32px rgba(0,0,0,0.4);
+      --text: #eaf2fa;
+      --muted: #93a8ba;
+      --input-border: #26374a;
+      --toggle-bg: #26374a;
+      --toggle-hover: #304458;
+      --error: #ff8a97;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: background 0.2s ease;
+    }
+
+    .card {
+      position: relative;
+      background: var(--card-bg);
+      border-radius: 24px;
+      box-shadow: var(--card-shadow);
+      padding: clamp(28px, 7vw, 48px) clamp(20px, 6vw, 56px);
+      text-align: center;
+      width: min(360px, 100%);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .theme-toggle {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 40px;
+      height: 40px;
+      border: none;
+      border-radius: 50%;
+      background: var(--toggle-bg);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .theme-toggle:hover { background: var(--toggle-hover); }
+
+    .emoji { font-size: 2.4rem; margin-bottom: 8px; }
+
+    h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+      margin-bottom: 24px;
+    }
+
+    form { display: flex; flex-direction: column; gap: 14px; }
+
+    input {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid var(--input-border);
+      border-radius: 12px;
+      font-size: 16px;
+      outline: none;
+      font-family: inherit;
+      background: var(--card-bg);
+      color: var(--text);
+    }
+
+    input:focus { border-color: var(--input-focus); }
+
+    button[type="submit"] {
+      border: none;
+      border-radius: 12px;
+      padding: 13px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      background: var(--accent);
+      color: #fff;
+      font-family: inherit;
+      transition: background 0.15s ease;
+    }
+
+    button[type="submit"]:hover { background: var(--accent-hover); }
+    button[type="submit"]:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .error {
+      color: var(--error);
+      font-size: 0.85rem;
+      min-height: 18px;
+    }
+
+    .password-wrap { position: relative; }
+
+    .password-wrap input {
+      padding-right: 44px;
+    }
+
+    .password-toggle {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 44px;
+      height: 100%;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <button type="button" class="theme-toggle" id="themeToggle" title="Toggle theme" aria-label="Toggle light/dark theme"></button>
+    <div class="emoji">🏳️‍🌈</div>
+    <h1>Elias Gay Counter</h1>
+    <form id="loginForm">
+      <input type="text" id="username" name="username" placeholder="Username" autocomplete="username" required />
+      <div class="password-wrap">
+        <input type="password" id="password" name="password" placeholder="Password" autocomplete="current-password" required />
+        <button type="button" class="password-toggle" id="passwordToggle" title="Show password" aria-label="Show password">👁</button>
+      </div>
+      <div class="error" id="error"></div>
+      <button type="submit" id="submitBtn">Log in</button>
+    </form>
+  </div>
+
+  <script>
+    const themeToggleBtn = document.getElementById('themeToggle');
+
+    function currentTheme() {
+      return document.documentElement.getAttribute('data-theme') || 'light';
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('elias_theme', theme);
+      themeToggleBtn.textContent = theme === 'dark' ? '☀️' : '🌙';
+    }
+
+    themeToggleBtn.textContent = currentTheme() === 'dark' ? '☀️' : '🌙';
+    themeToggleBtn.addEventListener('click', () => {
+      applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    });
+
+    const passwordInput = document.getElementById('password');
+    const passwordToggle = document.getElementById('passwordToggle');
+
+    passwordToggle.addEventListener('click', () => {
+      const hidden = passwordInput.type === 'password';
+      passwordInput.type = hidden ? 'text' : 'password';
+      passwordToggle.textContent = hidden ? '🙈' : '👁';
+      passwordToggle.title = hidden ? 'Hide password' : 'Show password';
+      passwordToggle.setAttribute('aria-label', passwordToggle.title);
+    });
+
+    const form = document.getElementById('loginForm');
+    const errorEl = document.getElementById('error');
+    const submitBtn = document.getElementById('submitBtn');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.textContent = '';
+      submitBtn.disabled = true;
+
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+
+      try {
+        const res = await fetch('/.netlify/functions/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        if (res.ok) {
+          const params = new URLSearchParams(window.location.search);
+          const redirect = params.get('redirect');
+          // Only allow same-site relative paths, never protocol-relative ("//host/...") or absolute URLs.
+          const safeRedirect = redirect && /^\/(?!\/)/.test(redirect) ? redirect : '/';
+          window.location.href = safeRedirect;
+        } else {
+          errorEl.textContent = 'Wrong username or password.';
+        }
+      } catch {
+        errorEl.textContent = 'Something went wrong. Try again.';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
