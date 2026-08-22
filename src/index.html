@@ -445,10 +445,9 @@
       applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
     });
 
-    const STORAGE_KEY     = 'elias_gay_count';
-    const REASONS_KEY     = 'elias_gay_reasons';
     const FIRST_PROMPT_KEY = 'elias_gay_prompt_seen';
-    const NOTIFY_ENDPOINT = '/.netlify/functions/notify';
+    const NOTIFY_ENDPOINT  = '/.netlify/functions/notify';
+    const COUNTER_ENDPOINT = '/.netlify/functions/counter';
 
     // Very first prompt anyone ever sees. After that, rotates through REASON_PROMPTS.
     const FIRST_PROMPT = 'What made it gay today?';
@@ -552,7 +551,7 @@
 
     // Funny milestone titles. { n: count, title, sub }
     const MILESTONES = [
-      { n: 1,    title: 'The first one.',                   sub: 'On the record now. No takebacks.' },
+      { n: 1,    title: 'Coming Out of the Closet.',         sub: 'On the record now. No takebacks.' },
       { n: 5,    title: 'Five.',                             sub: "A pattern, not a coincidence." },
       { n: 10,   title: 'Double digits.',                    sub: "This isn't a phase anymore. It's a lifestyle." },
       { n: 20,   title: 'Twenty.',                            sub: "Nobody's shocked. Least of all us." },
@@ -645,27 +644,36 @@
       return MILESTONES.find(m => m.n === n) || null;
     }
 
-    // Load saved count + reason history
-    function load() {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved !== null) count = parseInt(saved, 10) || 0;
+    // Shared server-side state (Netlify Blobs) — same count/reasons for everyone
+    async function fetchState() {
+      const res = await fetch(COUNTER_ENDPOINT);
+      if (!res.ok) throw new Error('Failed to load: ' + res.status);
+      return res.json();
+    }
 
-      const savedReasons = localStorage.getItem(REASONS_KEY);
-      if (savedReasons) {
-        try { reasons = JSON.parse(savedReasons) || []; } catch { reasons = []; }
+    async function postAction(action, reason) {
+      const res = await fetch(COUNTER_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, reason })
+      });
+      if (!res.ok) throw new Error('Failed to save: ' + res.status);
+      return res.json();
+    }
+
+    // Load the shared count + reason history from the server
+    async function load() {
+      incBtn.disabled = true;
+      decBtn.disabled = true;
+      try {
+        const state = await fetchState();
+        count = state.count || 0;
+        reasons = state.reasons || [];
+      } catch {
+        showNote("Couldn't load — refresh?");
       }
+      incBtn.disabled = false;
       render();
-    }
-
-    // Save count to localStorage
-    function save() {
-      localStorage.setItem(STORAGE_KEY, count);
-      showNote('Saved ✓');
-    }
-
-    // Save reason history to localStorage
-    function saveReasons() {
-      localStorage.setItem(REASONS_KEY, JSON.stringify(reasons));
     }
 
     // Update the full UI
@@ -782,29 +790,40 @@
         return;
       }
 
-      count++;
-      reasons.push({ n: count, reason, date: new Date().toISOString() });
-      saveReasons();
+      try {
+        const state = await postAction('increment', reason);
+        count = state.count;
+        reasons = state.reasons;
 
-      animateSpark(count - 1);
-      bump();
-      render();
-      save();
+        animateSpark(count - 1);
+        bump();
+        render();
+        showNote('Saved ✓');
 
-      const milestone = findMilestone(count);
-      notifyDiscord(count, reason, milestone);
-      incBtn.disabled = false;
+        const milestone = findMilestone(count);
+        notifyDiscord(count, reason, milestone);
 
-      if (milestone) await showMilestone(milestone);
+        if (milestone) await showMilestone(milestone);
+      } catch {
+        showNote("Couldn't save — try again");
+      } finally {
+        incBtn.disabled = false;
+      }
     });
 
-    decBtn.addEventListener('click', () => {
-      if (count > 0) {
-        count--;
-        reasons = reasons.filter(r => r.n <= count);
-        saveReasons();
+    decBtn.addEventListener('click', async () => {
+      if (count <= 0) return;
+      decBtn.disabled = true;
+      try {
+        const state = await postAction('decrement');
+        count = state.count;
+        reasons = state.reasons;
         render();
-        save();
+        showNote('Saved ✓');
+      } catch {
+        showNote("Couldn't save — try again");
+      } finally {
+        decBtn.disabled = count <= 0;
       }
     });
 
